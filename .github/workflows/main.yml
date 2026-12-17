@@ -17,6 +17,9 @@ jobs:
           A=RecipeApp/Assets.xcassets
           mkdir -p "$A"
           echo '{"info":{"version":1,"author":"xcode"}}' > "$A/Contents.json"
+          mkdir -p "$A/AppIcon.appiconset" "$A/AccentColor.colorset"
+          echo '{"images":[],"info":{"version":1,"author":"xcode"}}' > "$A/AppIcon.appiconset/Contents.json"
+          echo '{"colors":[{"idiom":"universal"}],"info":{"version":1,"author":"xcode"}}' > "$A/AccentColor.colorset/Contents.json"
           add_image() {
             name="$1"; url="$2"
             mkdir -p "$A/$name.imageset"
