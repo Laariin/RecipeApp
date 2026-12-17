@@ -1,0 +1,40 @@
+name: Run Recipe App and take screenshots
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Create the Xcode project
+        run: xcodegen generate
+
+      - name: Show available simulators
+        run: xcrun simctl list devices available
+
+      - name: Build, run in iPhone 16 Simulator, take screenshots
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/screenshots"
+          export TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/screenshots"
+          xcodebuild test \
+            -project RecipeApp.xcodeproj \
+            -scheme RecipeApp \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -resultBundlePath TestResults \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recipe-app-screenshots
+          path: screenshots
