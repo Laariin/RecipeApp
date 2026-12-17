@@ -1,19 +1,20 @@
 import SwiftUI
 
 struct RecipeDetailView: View {
-    @Binding var recipe: Recipe
+    let recipe: Recipe
+    let onToggle: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-
-                // Recipe image
-                RecipeImage(recipe: recipe)
+                // Large image loaded from Assets
+                Image(recipe.imageName)
+                    .resizable()
+                    .scaledToFill()
                     .frame(maxWidth: .infinity)
                     .frame(height: 240)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                // Name
                 Text(recipe.name)
                     .font(.largeTitle)
                     .bold()
@@ -22,36 +23,32 @@ struct RecipeDetailView: View {
                 HStack {
                     Image(systemName: recipe.isFavorite ? "heart.fill" : "heart")
                         .foregroundStyle(recipe.isFavorite ? .red : .gray)
-                    Text(recipe.isFavorite ? "Favorite" : "Not a favorite")
+                    Text(recipe.isFavorite ? "Saved to favorites" : "Not saved to favorites")
                         .foregroundStyle(.secondary)
                 }
 
-                // Description
                 Text(recipe.description)
-                    .font(.body)
                     .foregroundStyle(.secondary)
 
-                // Ingredients
                 Text("Ingredients")
                     .font(.headline)
 
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(recipe.ingredients, id: \.self) { item in
-                        Text("• \(item)")
-                    }
+                ForEach(recipe.ingredients, id: \.self) { item in
+                    Text("• \(item)")
                 }
 
-                // Toggle button
+                // Favorite toggle button
                 Button {
-                    recipe.isFavorite.toggle()
+                    onToggle()
                 } label: {
-                    Label(recipe.isFavorite ? "Remove from Favorites" : "Add to Favorites",
-                          systemImage: recipe.isFavorite ? "heart.fill" : "heart")
-                        .frame(maxWidth: .infinity)
+                    Label(
+                        recipe.isFavorite ? "Remove from Favorites" : "Add to Favorites",
+                        systemImage: recipe.isFavorite ? "heart.fill" : "heart"
+                    )
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 .tint(.red)
-                .padding(.top, 8)
             }
             .padding()
         }
@@ -62,13 +59,9 @@ struct RecipeDetailView: View {
 
 #Preview {
     NavigationStack {
-        RecipeDetailView(recipe: .constant(
-            Recipe(name: "Greek Salad",
-                   description: "Fresh Mediterranean",
-                   ingredients: ["Tomato", "Cucumber", "Feta", "Olives"],
-                   imageName: "salad",
-                   imageURL: "https://images.unsplash.com/photo-1568605114967-8130f3a36994?w=600",
-                   isFavorite: false)
-        ))
+        RecipeDetailView(
+            recipe: Recipe(name: "Greek Salad", description: "Fresh Mediterranean", ingredients: ["Tomato", "Cucumber", "Feta", "Olives"], imageName: "salad", isFavorite: false),
+            onToggle: {}
+        )
     }
 }
