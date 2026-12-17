@@ -7,10 +7,33 @@ on:
 jobs:
   screenshots:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - name: Get the code
         uses: actions/checkout@v4
+
+      - name: Add recipe images to Assets.xcassets
+        run: |
+          A=RecipeApp/Assets.xcassets
+          mkdir -p "$A"
+          echo '{"info":{"version":1,"author":"xcode"}}' > "$A/Contents.json"
+          add_image() {
+            name="$1"; url="$2"
+            mkdir -p "$A/$name.imageset"
+            curl -fsSL -A "RecipeApp-CI/1.0" "$url" -o "/tmp/$name.download"
+            sips -s format jpeg -Z 800 "/tmp/$name.download" --out "$A/$name.imageset/$name.jpg"
+            printf '{"images":[{"idiom":"universal","filename":"%s.jpg"}],"info":{"version":1,"author":"xcode"}}' "$name" > "$A/$name.imageset/Contents.json"
+          }
+          add_image spaghetti "https://images.unsplash.com/photo-1588013273468-315fd88ea34c?w=800&fm=jpg"
+          add_image chicken   "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=800&fm=jpg"
+          add_image salad     "https://www.themealdb.com/images/media/meals/bqx8mc1782684286.jpg"
+          add_image pancakes  "https://www.themealdb.com/images/media/meals/rwuyqx1511383174.jpg"
+          add_image ramen     "https://www.themealdb.com/images/media/meals/ip5xtp1769779958.jpg"
+          TOAST=$(curl -fsSL -A "RecipeApp-CI/1.0" "https://en.wikipedia.org/api/rest_v1/page/summary/Avocado_toast" | jq -r '.thumbnail.source // empty' || true)
+          if [ -z "$TOAST" ]; then TOAST="https://www.themealdb.com/images/media/meals/1549542994.jpg"; fi
+          echo "Avocado toast image: $TOAST"
+          add_image toast "$TOAST"
+          ls -la "$A"/*.imageset
 
       - name: Install XcodeGen
         run: brew install xcodegen
@@ -18,19 +41,45 @@ jobs:
       - name: Create the Xcode project
         run: xcodegen generate
 
-      - name: Show available simulators
-        run: xcrun simctl list devices available
-
-      - name: Build, run in iPhone 16 Simulator, take screenshots
+      - name: Start the iPhone 16 Simulator
         run: |
-          mkdir -p "$GITHUB_WORKSPACE/screenshots"
-          export TEST_RUNNER_SCREENSHOT_DIR="$GITHUB_WORKSPACE/screenshots"
+          UDID=$(xcrun simctl list devices available | grep -m1 "iPhone 16 (" | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID" || true
+          open -a Simulator --args -CurrentDeviceUDID "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          sleep 15
+
+      - name: Build, run in the Simulator, take screenshots
+        run: |
+          W="$GITHUB_WORKSPACE"
+          mkdir -p "$W/screenshots" "$W/markers"
+          (
+            while true; do
+              for m in "$W"/markers/*.ready; do
+                [ -e "$m" ] || continue
+                name=$(basename "$m" .ready)
+                osascript -e 'tell application "Simulator" to activate' || true
+                sleep 1
+                screencapture -x "$W/screenshots/${name}_SimulatorWindow.png" || true
+                mv "$m" "$W/markers/${name}.done"
+              done
+              sleep 0.5
+            done
+          ) &
+          WATCHER=$!
+          export TEST_RUNNER_SCREENSHOT_DIR="$W/screenshots"
+          export TEST_RUNNER_MARKER_DIR="$W/markers"
+          STATUS=0
           xcodebuild test \
             -project RecipeApp.xcodeproj \
             -scheme RecipeApp \
-            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -destination "platform=iOS Simulator,id=$UDID" \
             -resultBundlePath TestResults \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO || STATUS=$?
+          kill $WATCHER || true
+          ls -la "$W/screenshots"
+          exit $STATUS
 
       - name: Upload screenshots
         if: always()
