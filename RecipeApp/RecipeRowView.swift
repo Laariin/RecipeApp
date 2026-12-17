@@ -1,16 +1,18 @@
 import SwiftUI
 
 struct RecipeRowView: View {
-    @Binding var recipe: Recipe
+    let recipe: Recipe
+    let onToggle: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
-            // Thumbnail (Assets, or AsyncImage fallback)
-            RecipeImage(recipe: recipe)
+            // Thumbnail loaded from Assets
+            Image(recipe.imageName)
+                .resizable()
+                .scaledToFill()
                 .frame(width: 50, height: 50)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
 
-            // Name + description
             VStack(alignment: .leading, spacing: 4) {
                 Text(recipe.name)
                     .font(.headline)
@@ -21,15 +23,15 @@ struct RecipeRowView: View {
 
             Spacer()
 
-            // Favorite toggle
+            // Favorite toggle using the callback
             Button {
-                recipe.isFavorite.toggle()
+                onToggle()
             } label: {
                 Image(systemName: recipe.isFavorite ? "heart.fill" : "heart")
                     .foregroundStyle(recipe.isFavorite ? .red : .gray)
                     .font(.title3)
             }
-            .buttonStyle(.borderless) // tap the heart without opening the detail screen
+            .buttonStyle(.borderless)
         }
         .padding(.vertical, 4)
     }
@@ -37,13 +39,9 @@ struct RecipeRowView: View {
 
 #Preview {
     List {
-        RecipeRowView(recipe: .constant(
-            Recipe(name: "Spaghetti Carbonara",
-                   description: "Classic Italian pasta",
-                   ingredients: ["Pasta", "Eggs", "Bacon", "Cheese"],
-                   imageName: "spaghetti",
-                   imageURL: "https://images.unsplash.com/photo-1588013273468-315fd88ea34c?w=600",
-                   isFavorite: true)
-        ))
+        RecipeRowView(
+            recipe: Recipe(name: "Spaghetti Carbonara", description: "Classic Italian pasta", ingredients: ["Pasta", "Eggs", "Bacon", "Cheese"], imageName: "spaghetti", isFavorite: true),
+            onToggle: {}
+        )
     }
 }
